@@ -485,7 +485,7 @@ export default function App() {
         </section>
 
         {/* Asymmetric Editorial Bento Features (no generic 3-equal-cards row) */}
-        <section id="features" className="py-24">
+        <section id="features" className="contain-section py-24">
           <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
             <div>
               <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
@@ -515,7 +515,7 @@ export default function App() {
                     key={slot}
                     className={`rounded-xl px-2.5 py-3 text-center font-mono text-[11px] tabular-nums ${
                       i === 1
-                        ? 'bg-[#9e1f2e] font-semibold text-white'
+                        ? 'bg-[var(--brand)] font-semibold text-white'
                         : 'bg-[var(--canvas)]/80 text-[var(--ink-secondary)] ring-1 ring-[var(--line)]'
                     }`}
                   >
@@ -598,7 +598,7 @@ export default function App() {
         </section>
 
         {/* Editorial Installation Guide (no card soup) */}
-        <section id="install" className="py-24">
+        <section id="install" className="contain-section py-24">
           <div className="reveal flex flex-wrap items-end justify-between gap-6 border-b border-[var(--line)] pb-6">
             <div>
               <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
@@ -691,7 +691,7 @@ export default function App() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="py-24">
+        <section id="faq" className="contain-section py-24">
           <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
             <div>
               <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">

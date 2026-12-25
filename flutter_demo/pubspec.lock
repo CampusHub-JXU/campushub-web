@@ -118,9 +118,11 @@ packages:
   prism_ui:
     dependency: "direct main"
     description:
-      path: "../../jiaxingdaxue/packages/prism_ui"
-      relative: true
-    source: path
+      path: "."
+      ref: "2dda2960065cfea729c8b59c8f2f672da5639aec"
+      resolved-ref: "2dda2960065cfea729c8b59c8f2f672da5639aec"
+      url: "https://github.com/CampusHub-JXU/prism_ui.git"
+    source: git
     version: "0.1.3"
   sky_engine:
     dependency: transitive

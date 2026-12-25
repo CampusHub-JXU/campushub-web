@@ -78,34 +78,36 @@ body {
 .stage-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(88px);
+  transform: translate3d(0, 0, 0);
   will-change: transform;
+  pointer-events: none;
 }
 
+/* Soft radial-gradient pools replace heavy filter: blur(88px) passes */
 .stage-orb-1 {
-  width: 44rem;
-  height: 44rem;
-  top: -14rem;
-  right: -8rem;
-  background: var(--orb-1);
+  width: 56rem;
+  height: 56rem;
+  top: -18rem;
+  right: -14rem;
+  background: radial-gradient(circle, var(--orb-1) 0%, transparent 66%);
   animation: orb-drift 22s ease-in-out infinite alternate;
 }
 
 .stage-orb-2 {
-  width: 34rem;
-  height: 34rem;
-  top: 28rem;
-  left: -12rem;
-  background: var(--orb-2);
+  width: 46rem;
+  height: 46rem;
+  top: 22rem;
+  left: -16rem;
+  background: radial-gradient(circle, var(--orb-2) 0%, transparent 68%);
   animation: orb-drift 28s ease-in-out infinite alternate-reverse;
 }
 
 .stage-orb-3 {
-  width: 38rem;
-  height: 38rem;
-  bottom: -14rem;
-  right: 14%;
-  background: var(--orb-3);
+  width: 50rem;
+  height: 50rem;
+  bottom: -18rem;
+  right: 10%;
+  background: radial-gradient(circle, var(--orb-3) 0%, transparent 68%);
   animation: orb-drift 26s ease-in-out infinite alternate;
 }
 
@@ -129,14 +131,21 @@ body {
   }
 }
 
-/* Subtle fixed film grain — never placed on scroll containers. */
+/* Tiny tiled film grain — cheap to composite behind glass surfaces. */
 .stage-grain {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px 128px;
+}
+
+.contain-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 720px;
 }
 
 .reveal {

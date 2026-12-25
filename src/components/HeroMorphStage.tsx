@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { RotateCcw, Smartphone, X } from 'lucide-react'
-import { LiquidMetal } from '@paper-design/shaders-react'
 import { GlassButton } from '@/components/liquid-glass'
 import type { Lang } from '@/data/content'
+
+const LazyLiquidMetal = lazy(() =>
+  import('@paper-design/shaders-react').then((m) => ({ default: m.LiquidMetal })),
+)
 
 const SAIL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <path fill="#111315" d="M408 214Q413 199 433 206L651 260Q671 264 671 289C687 450 583 568 424 590Q399 592 414 574C526 489 517 348 408 214Z"/>
@@ -21,9 +24,9 @@ const SAIL_SVG_DARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024
 const ICON_DATA_LIGHT = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SAIL_SVG)}`
 const ICON_DATA_DARK = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SAIL_SVG_DARK)}`
 
-// Number of stacked extruded slices for the chunky Mac mini liquid-metal body.
-const DEPTH_SLICES = 18
-const SLICE_STEP_PX = 1.65
+// Fewer stacked slices keep the chunky Mac mini depth with lower 3D layer cost.
+const DEPTH_SLICES = 10
+const SLICE_STEP_PX = 2.9
 
 // Squircle slab (collapsed) vs iPhone 18 Pro 19.5:9 (opened)
 const SLAB_W = 246
@@ -58,9 +61,12 @@ export function HeroMorphStage({
 }) {
   const [opened, setOpened] = useState(false)
   const [mountDemo, setMountDemo] = useState(false)
+  const [mountShader, setMountShader] = useState(true)
+  const [inView, setInView] = useState(true)
   const [rotated, setRotated] = useState(false)
   const [tilt, setTilt] = useState({ rx: REST_RX, ry: REST_RY })
   const [dragging, setDragging] = useState(false)
+  const stageRef = useRef<HTMLDivElement>(null)
 
   const dragRef = useRef({
     active: false,
@@ -81,6 +87,28 @@ export function HeroMorphStage({
       setMountDemo(true)
     }
   }, [opened, mountDemo])
+
+  // Unmount LiquidMetal after opening so it never competes with Flutter Web's WebGL context
+  useEffect(() => {
+    if (!opened) {
+      setMountShader(true)
+      return
+    }
+    const id = window.setTimeout(() => setMountShader(false), 420)
+    return () => window.clearTimeout(id)
+  }, [opened])
+
+  // Pause the shader loop whenever the hero scrolls out of view
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => setInView(entries.some((e) => e.isIntersecting)),
+      { threshold: 0.05 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   const openAsPhone = () => {
     // Always reset tilt dead-straight FIRST so the phone preview is never crooked
@@ -159,11 +187,11 @@ export function HeroMorphStage({
   const gy = 50 - tilt.rx * 1.3
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[380px] flex-col items-center">
-      {/* Soft ambient light pool behind the 3D slab */}
+    <div ref={stageRef} className="relative mx-auto flex w-full max-w-[380px] flex-col items-center">
+      {/* Soft ambient light pool behind the 3D slab (radial gradient — zero blur pass) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_25%,var(--orb-1),transparent_62%),radial-gradient(circle_at_70%_80%,var(--orb-3),transparent_60%)] blur-2xl"
+        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_25%,var(--orb-1),transparent_62%),radial-gradient(circle_at_70%_80%,var(--orb-3),transparent_60%)]"
       />
 
       {/* Single continuous morphing 3D container: Mac mini liquid-metal slab → 19.5:9 iPhone */}
@@ -244,27 +272,34 @@ export function HeroMorphStage({
             aria-hidden="true"
             style={{
               borderRadius: targetRadius,
-              transform: `translateZ(${-activeStep * 2}px)`,
+              transform: `translateZ(${-activeStep * 1.4}px)`,
               opacity: opened ? 0 : 1,
+              background: dark
+                ? 'conic-gradient(from 140deg, #2d2629, #7c5c63, #1f1b1d, #9e757e, #2d2629)'
+                : 'conic-gradient(from 140deg, #d7dae2, #f5f6f9, #b8bcc6, #eceef3, #d7dae2)',
               transition: `border-radius 680ms ${morphEase}, opacity 380ms ease, transform 680ms ${morphEase}`,
             }}
             className="pointer-events-none absolute -inset-[3px] overflow-hidden"
           >
-            <LiquidMetal
-              colorBack={dark ? '#18181f' : '#c8cdd6'}
-              colorTint={dark ? '#e8b5bd' : '#f4f6fa'}
-              repetition={3.6}
-              softness={0.32}
-              distortion={0.14}
-              contour={0.35}
-              shiftRed={0.32}
-              shiftBlue={-0.32}
-              angle={35}
-              speed={0.62}
-              shape="none"
-              fit="cover"
-              style={{ width: '100%', height: '100%' }}
-            />
+            {mountShader && (
+              <Suspense fallback={null}>
+                <LazyLiquidMetal
+                  colorBack={dark ? '#18161a' : '#c8cdd6'}
+                  colorTint={dark ? '#e89ca8' : '#f4f6fa'}
+                  repetition={3.6}
+                  softness={0.32}
+                  distortion={0.14}
+                  contour={0.35}
+                  shiftRed={0.34}
+                  shiftBlue={-0.28}
+                  angle={35}
+                  speed={opened || !inView ? 0 : 0.5}
+                  shape="none"
+                  fit="cover"
+                  style={{ width: '100%', height: '100%' }}
+                />
+              </Suspense>
+            )}
           </div>
 
           {/* Front machined face (icon face smoothly cross-fades to Flutter Web phone screen) */}
@@ -328,26 +363,27 @@ export function HeroMorphStage({
                   pointerEvents: opened ? 'auto' : 'none',
                   transition: 'opacity 420ms ease 240ms',
                 }}
-                className="absolute inset-0 flex flex-col"
+                className="absolute inset-0"
               >
-                {/* Status bar & Dynamic Island */}
-                <div className="relative z-10 flex items-center justify-between px-6 pt-3.5 pb-2 font-mono text-[10.5px] font-semibold">
-                  <span>09:40</span>
-                  <div
-                    aria-hidden="true"
-                    className="absolute left-1/2 top-2.5 h-[22px] w-[78px] -translate-x-1/2 rounded-full bg-[#09090b]"
-                  />
-                  <span className="text-[var(--ink-muted)]">5G</span>
-                </div>
-
                 {mountDemo && (
                   <iframe
                     title="CampusHub Flutter Web Preview"
                     src={`./demo/index.html?theme=${dark ? 'dark' : 'light'}`}
-                    className="w-full flex-1 border-0 bg-transparent"
+                    className="h-full w-full border-0 bg-transparent"
                     allow="clipboard-write"
                   />
                 )}
+
+                {/* Floating status bar & Dynamic Island overlaid over the full-bleed app */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-6 pt-3 pb-1.5 font-mono text-[10.5px] font-semibold"
+                  style={{ color: dark ? '#f1f3f6' : '#14161a' }}
+                >
+                  <span>20:22</span>
+                  <div className="absolute left-1/2 top-2.5 h-[22px] w-[78px] -translate-x-1/2 rounded-full bg-[#09090b]" />
+                  <span className="opacity-75">5G</span>
+                </div>
               </div>
             </div>
           </div>
