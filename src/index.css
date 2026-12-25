@@ -4,61 +4,187 @@
 
 :root {
   --brand: #9e1f2e;
-  --brand-hover: #831825;
-  --surface-page: #f4f4f7;
-  --ink: #111114;
-  --ink-muted: #5a5a63;
+  --brand-soft: rgba(158, 31, 46, 0.08);
+  --brand-strong: #811724;
+  --canvas: #f6f5f2;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-solid: #ffffff;
+  --line: rgba(17, 17, 20, 0.09);
+  --ink: #111113;
+  --ink-secondary: #4e4e56;
+  --ink-muted: #76767f;
+  --orb-1: rgba(158, 31, 46, 0.16);
+  --orb-2: rgba(205, 118, 92, 0.12);
+  --orb-3: rgba(108, 118, 138, 0.12);
+  --grid-line: rgba(17, 17, 20, 0.032);
 }
 
 .dark {
-  --brand: #e06070;
-  --brand-hover: #ef7887;
-  --surface-page: #0a0b0f;
-  --ink: #f4f4f6;
-  --ink-muted: #a1a1aa;
+  --brand: #e35d6e;
+  --brand-soft: rgba(227, 93, 106, 0.14);
+  --brand-strong: #c83d50;
+  --canvas: #09090b;
+  --surface: rgba(22, 22, 26, 0.72);
+  --surface-solid: #141418;
+  --line: rgba(255, 255, 255, 0.1);
+  --ink: #f5f5f7;
+  --ink-secondary: #d4d4dc;
+  --ink-muted: #a4a4b0;
+  --orb-1: rgba(190, 44, 64, 0.28);
+  --orb-2: rgba(140, 64, 48, 0.14);
+  --orb-3: rgba(72, 78, 96, 0.16);
+  --grid-line: rgba(255, 255, 255, 0.03);
+}
+
+@theme inline {
+  --font-sans:
+    'DM Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scroll-padding-top: 88px;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background-color: var(--surface-page);
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--canvas);
   color: var(--ink);
-  font-family:
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'SF Pro Display',
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Soft ambient backdrop so Liquid Glass refraction and rims read cleanly in both themes. */
-.ambient-canvas {
+/* Fixed architectural backdrop: gives Liquid Glass rims crisp color/lines to refract. */
+.stage-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.stage-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(88px);
+  will-change: transform;
+}
+
+.stage-orb-1 {
+  width: 44rem;
+  height: 44rem;
+  top: -14rem;
+  right: -8rem;
+  background: var(--orb-1);
+  animation: orb-drift 22s ease-in-out infinite alternate;
+}
+
+.stage-orb-2 {
+  width: 34rem;
+  height: 34rem;
+  top: 28rem;
+  left: -12rem;
+  background: var(--orb-2);
+  animation: orb-drift 28s ease-in-out infinite alternate-reverse;
+}
+
+.stage-orb-3 {
+  width: 38rem;
+  height: 38rem;
+  bottom: -14rem;
+  right: 14%;
+  background: var(--orb-3);
+  animation: orb-drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes orb-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(28px, -22px, 0) scale(1.06);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Subtle fixed film grain — never placed on scroll containers. */
+.stage-grain {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(60rem 42rem at 12% 8%, rgba(158, 31, 46, 0.2), transparent 62%),
-    radial-gradient(48rem 38rem at 88% 16%, rgba(196, 86, 102, 0.14), transparent 60%),
-    radial-gradient(54rem 44rem at 76% 86%, rgba(92, 114, 168, 0.14), transparent 62%),
-    radial-gradient(44rem 34rem at 18% 82%, rgba(212, 165, 116, 0.12), transparent 64%),
-    var(--surface-page);
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-.dark .ambient-canvas {
-  background:
-    radial-gradient(60rem 42rem at 14% 8%, rgba(180, 42, 60, 0.3), transparent 62%),
-    radial-gradient(52rem 40rem at 86% 18%, rgba(110, 62, 128, 0.24), transparent 60%),
-    radial-gradient(54rem 42rem at 76% 88%, rgba(44, 92, 148, 0.22), transparent 62%),
-    radial-gradient(40rem 32rem at 22% 82%, rgba(168, 52, 68, 0.16), transparent 64%),
-    var(--surface-page);
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-orb {
+    animation: none;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+.phone-frame {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04));
+  box-shadow:
+    0 32px 72px -24px rgba(10, 10, 14, 0.36),
+    0 12px 24px -12px rgba(10, 10, 14, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.dark .phone-frame {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02));
+  box-shadow:
+    0 40px 90px -24px rgba(0, 0, 0, 0.75),
+    0 12px 30px -14px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Override Liquid Glass button primary tint cleanly */
+.brand-cta {
+  background: var(--brand) !important;
+  color: #ffffff !important;
+}
+.brand-cta:hover {
+  background: var(--brand-strong) !important;
 }

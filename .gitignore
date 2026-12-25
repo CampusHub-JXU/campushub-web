@@ -1,6 +1,9 @@
 node_modules
 dist
 _pages_site
+public/demo
+flutter_demo/.dart_tool
+flutter_demo/build
 docs/node_modules
 docs/.vitepress/dist
 docs/.vitepress/cache

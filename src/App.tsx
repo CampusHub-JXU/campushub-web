@@ -1,22 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
-  BookOpen,
-  Calendar,
   Check,
-  Clock,
   Copy,
-  CreditCard,
   Download,
-  GraduationCap,
-  LayoutGrid,
   Moon,
   Sun,
 } from 'lucide-react'
 import {
   GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
   GlassCard,
   GlassStyles,
   GlassSurfaceProvider,
@@ -28,6 +20,7 @@ import {
   GlassAccordionItem,
   GlassAccordionTrigger,
 } from '@/components/liquid-glass/glass-accordion'
+import { HeroMorphStage } from '@/components/HeroMorphStage'
 import {
   COPY,
   I4_TUTORIAL_URL,
@@ -38,7 +31,6 @@ import {
   REPO_URL,
   SIDELOADLY_URL,
   WEB_REPO_URL,
-  type FeatureItem,
   type InstallMethod,
   type Lang,
   type Platform,
@@ -69,8 +61,7 @@ interface IosRelease {
 
 function formatBytes(bytes?: number) {
   if (!bytes || bytes <= 0) return null
-  const mb = bytes / (1024 * 1024)
-  return `${mb.toFixed(1)} MB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function formatDate(raw?: string, lang: Lang = 'zh') {
@@ -88,27 +79,31 @@ function detectPlatform(): Platform {
   const params = new URLSearchParams(window.location.search)
   if (params.get('platform') === 'ios') return 'ios'
   if (params.get('platform') === 'android') return 'android'
-  const ua = navigator.userAgent || ''
-  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios'
-  return 'android'
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'ios' : 'android'
 }
 
-function FeatureIcon({ icon }: { icon: FeatureItem['icon'] }) {
-  const cls = 'size-5 text-[var(--brand)]'
-  switch (icon) {
-    case 'calendar':
-      return <Calendar className={cls} />
-    case 'academic':
-      return <GraduationCap className={cls} />
-    case 'card':
-      return <CreditCard className={cls} />
-    case 'clock':
-      return <Clock className={cls} />
-    case 'book':
-      return <BookOpen className={cls} />
-    case 'grid':
-      return <LayoutGrid className={cls} />
-  }
+function useRevealObserver() {
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll('.reveal'))
+    if (!nodes.length) return
+    if (typeof IntersectionObserver === 'undefined') {
+      nodes.forEach((n) => n.classList.add('is-visible'))
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+            io.unobserve(entry.target)
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -36px 0px' },
+    )
+    nodes.forEach((n) => io.observe(n))
+    return () => io.disconnect()
+  }, [])
 }
 
 export default function App() {
@@ -128,6 +123,7 @@ export default function App() {
   const [iosLoading, setIosLoading] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
 
+  useRevealObserver()
   const t = COPY[lang]
 
   const sourceUrl = useMemo(() => {
@@ -182,8 +178,10 @@ export default function App() {
         if (!active) return
         const apps = Array.isArray(feed?.apps) ? feed.apps : []
         const app =
-          apps.find((a: { bundleIdentifier?: string }) => a.bundleIdentifier === 'edu.zjxu.jxucampushub') ??
-          apps[0]
+          apps.find(
+            (a: { bundleIdentifier?: string }) =>
+              a.bundleIdentifier === 'edu.zjxu.jxucampushub',
+          ) ?? apps[0]
         const v = app?.versions?.[0]
         if (v?.version && v?.downloadURL) {
           setIos({
@@ -231,375 +229,531 @@ export default function App() {
     android?.hasMirror && android.tag && android.asset
       ? `${R2_BASE_URL}${android.tag}/${android.asset.name}`
       : android?.asset?.browser_download_url ?? LATEST_RELEASE_URL
-
   const androidFallbackUrl = android?.asset?.browser_download_url ?? LATEST_RELEASE_URL
   const androidSha = android?.asset?.digest?.replace(/^sha256:/i, '')
-
   const iosPrimaryUrl = ios?.downloadURL ?? iosFallbackUrl
+
+  const versionBadge =
+    platform === 'android'
+      ? android?.tag || (androidLoading ? '...' : 'v1.6.0')
+      : ios
+        ? `v${ios.version}`
+        : iosLoading
+          ? '...'
+          : 'iOS IPA'
 
   return (
     <GlassSurfaceProvider surface="hybrid">
       <GlassStyles />
-      <div className="ambient-canvas" aria-hidden="true" />
+      <div className="stage-backdrop" aria-hidden="true">
+        <div className="stage-orb stage-orb-1" />
+        <div className="stage-orb stage-orb-2" />
+        <div className="stage-orb stage-orb-3" />
+      </div>
+      <div className="stage-grain" aria-hidden="true" />
 
-      <div className="min-h-screen px-4 pb-20 sm:px-6 lg:px-8">
-        {/* Top floating glass bar */}
-        <header className="sticky top-3 z-30 mx-auto max-w-5xl">
-          <GlassCard className="flex items-center justify-between gap-3 rounded-full px-4 py-2.5 sm:px-5">
-            <a href="#download" className="flex items-center gap-2.5 font-semibold tracking-tight">
-              <img
-                src="./ios/icon.png"
-                alt="CampusHub"
-                className="size-7 rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/15"
-              />
-              <span className="text-[15px]">{t.hero.title}</span>
+      {/* Minimal floating Liquid Glass nav bar */}
+      <header className="sticky top-4 z-30 mx-auto max-w-6xl px-4 sm:px-6">
+        <GlassCard className="flex items-center justify-between gap-4 rounded-full px-4 py-2 sm:px-5">
+          <a href="#download" className="flex items-center gap-2.5 font-semibold tracking-tight">
+            <img
+              src="./ios/icon.png"
+              alt="CampusHub"
+              className="size-7 rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/15"
+            />
+            <span className="text-[14.5px] font-bold">CampusHub</span>
+          </a>
+
+          <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-[var(--ink-secondary)] md:flex">
+            <a href="#download" className="transition-colors hover:text-[var(--ink)]">
+              {t.nav.download}
             </a>
+            <a href="#features" className="transition-colors hover:text-[var(--ink)]">
+              {t.nav.features}
+            </a>
+            <a href="#install" className="transition-colors hover:text-[var(--ink)]">
+              {t.nav.install}
+            </a>
+            <a href="#faq" className="transition-colors hover:text-[var(--ink)]">
+              {t.nav.faq}
+            </a>
+            <a
+              href="./docs/"
+              className="inline-flex items-center gap-0.5 transition-colors hover:text-[var(--ink)]"
+            >
+              {t.nav.docs}
+              <ArrowUpRight className="size-3.5 opacity-65" />
+            </a>
+          </nav>
 
-            <nav className="hidden items-center gap-5 text-sm font-medium text-[var(--ink-muted)] md:flex">
-              <a href="#download" className="transition-colors hover:text-[var(--ink)]">
-                {t.nav.download}
-              </a>
-              <a href="#install" className="transition-colors hover:text-[var(--ink)]">
-                {t.nav.install}
-              </a>
-              <a href="#features" className="transition-colors hover:text-[var(--ink)]">
-                {t.nav.features}
-              </a>
-              <a href="#faq" className="transition-colors hover:text-[var(--ink)]">
-                {t.nav.faq}
-              </a>
-              <a
-                href="./docs/"
-                className="inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)]"
-              >
-                {t.nav.docs}
-                <ArrowUpRight className="size-3.5" />
-              </a>
-            </nav>
+          <div className="flex items-center gap-2">
+            <GlassTabs<Lang>
+              aria-label="Language"
+              size="sm"
+              value={lang}
+              onValueChange={setLang}
+              options={[
+                { value: 'zh', label: '中' },
+                { value: 'en', label: 'EN' },
+              ]}
+            />
+            <GlassButton
+              size="sm"
+              aria-label={dark ? 'Light mode' : 'Dark mode'}
+              onClick={() => setDark((d) => !d)}
+              className="w-8 px-0"
+            >
+              {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            </GlassButton>
+          </div>
+        </GlassCard>
+      </header>
 
-            <div className="flex items-center gap-2">
-              <GlassTabs<Lang>
-                aria-label="Language"
-                size="sm"
-                value={lang}
-                onValueChange={setLang}
+      <main className="mx-auto max-w-6xl px-5 sm:px-8">
+        {/* Asymmetric Split Hero */}
+        <section
+          id="download"
+          className="grid min-h-[calc(100dvh-96px)] items-center gap-14 py-14 lg:grid-cols-[1.12fr_0.88fr] lg:gap-10 lg:py-16"
+        >
+          <div>
+            <h1 className="text-[clamp(3.2rem,7vw,5.4rem)] font-bold leading-[0.98] tracking-[-0.045em]">
+              <span className="block text-[var(--brand)]">{t.hero.university}</span>
+              <span className="block">{t.hero.title}</span>
+            </h1>
+
+            <p className="mt-5 max-w-[40ch] text-[17px] leading-[1.6] text-[var(--ink-secondary)]">
+              {t.hero.subtitle}
+            </p>
+
+            {/* Platform Switcher */}
+            <div className="mt-9 flex items-center gap-4">
+              <GlassTabs<Platform>
+                aria-label="Platform"
+                size="md"
+                value={platform}
+                onValueChange={handlePlatformChange}
                 options={[
-                  { value: 'zh', label: '中' },
-                  { value: 'en', label: 'EN' },
+                  { value: 'android', label: 'Android' },
+                  { value: 'ios', label: 'iOS' },
                 ]}
               />
-              <GlassButton
-                size="sm"
-                aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-                onClick={() => setDark((d) => !d)}
-                className="w-8 px-0"
-              >
-                {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </GlassButton>
             </div>
-          </GlassCard>
-        </header>
 
-        <main className="mx-auto max-w-5xl">
-          {/* Hero / Download */}
-          <section id="download" className="pt-14 pb-16 sm:pt-20">
-            <div className="grid items-center gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-              <div>
-                <p className="text-xs font-semibold tracking-widest text-[var(--brand)] uppercase">
-                  {t.hero.eyebrow}
-                </p>
-                <h1 className="mt-3 text-5xl font-bold tracking-tight sm:text-6xl">
-                  <span className="text-[var(--brand)]">{t.hero.university}</span>{' '}
-                  <span>{t.hero.title}</span>
-                </h1>
-                <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--ink-muted)] sm:text-lg">
-                  {t.hero.subtitle}
-                </p>
+            {/* Clean unboxed version metadata + primary CTA */}
+            <div className="mt-7 max-w-[500px] border-t border-[var(--line)] pt-6">
+              {platform === 'android' ? (
+                <>
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 font-mono text-[12.5px] tabular-nums">
+                    <span className="font-sans text-[22px] font-bold tracking-tight">
+                      {android?.tag || (androidLoading ? t.hero.loading : 'Release')}
+                    </span>
+                    {formatBytes(android?.asset?.size) && (
+                      <span className="text-[var(--ink-muted)]">
+                        {formatBytes(android?.asset?.size)}
+                      </span>
+                    )}
+                    {formatDate(android?.publishedAt, lang) && (
+                      <span className="text-[var(--ink-muted)]">
+                        {formatDate(android?.publishedAt, lang)}
+                      </span>
+                    )}
+                  </div>
 
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <GlassTabs<Platform>
-                    aria-label="Platform"
-                    size="md"
-                    value={platform}
-                    onValueChange={handlePlatformChange}
-                    options={[
-                      { value: 'android', label: 'Android' },
-                      { value: 'ios', label: 'iOS' },
-                    ]}
-                  />
-                  <span className="text-xs text-[var(--ink-muted)]">{t.hero.detected}</span>
-                </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <GlassButton
+                      key="android-cta"
+                      asChild
+                      material="tinted"
+                      tempo="quick"
+                      size="lg"
+                      icon={<Download />}
+                      iconPosition="start"
+                      className="brand-cta min-w-[220px]"
+                    >
+                      <a
+                        href={androidPrimaryUrl}
+                        aria-label={t.hero.androidBtn}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t.hero.androidBtn}
+                      </a>
+                    </GlassButton>
+                    {android?.hasMirror && androidPrimaryUrl !== androidFallbackUrl && (
+                      <GlassButton asChild size="lg">
+                        <a href={androidFallbackUrl} target="_blank" rel="noopener noreferrer">
+                          GitHub
+                        </a>
+                      </GlassButton>
+                    )}
+                  </div>
 
-                <GlassCard className="mt-5 p-5 sm:p-6">
-                  {platform === 'android' ? (
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
-                        <span className="text-xl font-bold">
-                          {android?.tag || (androidLoading ? t.hero.loading : 'Release')}
-                        </span>
-                        {formatBytes(android?.asset?.size) && (
-                          <span className="text-[var(--ink-muted)]">
-                            {t.hero.size} {formatBytes(android?.asset?.size)}
-                          </span>
-                        )}
-                        {formatDate(android?.publishedAt, lang) && (
-                          <span className="text-[var(--ink-muted)]">
-                            {t.hero.releaseDate} {formatDate(android?.publishedAt, lang)}
-                          </span>
-                        )}
-                      </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-[var(--ink-muted)]">
+                    <a
+                      href={LATEST_RELEASE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 font-medium text-[var(--ink-secondary)] underline underline-offset-4 transition-colors hover:text-[var(--brand)]"
+                    >
+                      {t.hero.allReleases}
+                    </a>
+                  </div>
 
-                      <div className="flex flex-wrap items-center gap-3">
-                        <GlassButton
-                          asChild
-                          material="tinted"
-                          size="lg"
-                          icon={<Download />}
-                          iconPosition="start"
-                          className="bg-[var(--brand)] text-white"
-                        >
-                          <a href={androidPrimaryUrl} target="_blank" rel="noopener noreferrer">
-                            {t.hero.androidBtn}
-                          </a>
-                        </GlassButton>
-
-                        <GlassButtonGroup size="md">
-                          {android?.hasMirror && androidPrimaryUrl !== androidFallbackUrl && (
-                            <GlassButtonGroupItem asChild>
-                              <a href={androidFallbackUrl} target="_blank" rel="noopener noreferrer">
-                                GitHub
-                              </a>
-                            </GlassButtonGroupItem>
-                          )}
-                          <GlassButtonGroupItem asChild>
-                            <a href={LATEST_RELEASE_URL} target="_blank" rel="noopener noreferrer">
-                              {t.hero.allReleases}
-                            </a>
-                          </GlassButtonGroupItem>
-                        </GlassButtonGroup>
-                      </div>
-
-                      <p className="text-xs text-[var(--ink-muted)]">{t.hero.abiNote}</p>
-
-                      {androidSha && (
-                        <div className="flex items-center justify-between gap-3 pt-1 text-xs text-[var(--ink-muted)]">
-                          <code className="truncate font-mono select-all">
-                            {t.hero.shaLabel} {androidSha}
-                          </code>
-                          <GlassButton
-                            size="sm"
-                            icon={<Copy className="size-3.5" />}
-                            iconPosition="start"
-                            onClick={() => copyText(androidSha)}
-                          >
-                            {t.hero.copySha}
-                          </GlassButton>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
-                        <span className="text-xl font-bold">
-                          {ios ? `v${ios.version}` : iosLoading ? t.hero.loading : 'IPA'}
-                        </span>
-                        {formatBytes(ios?.size) && (
-                          <span className="text-[var(--ink-muted)]">
-                            {t.hero.size} {formatBytes(ios?.size)}
-                          </span>
-                        )}
-                        {formatDate(ios?.date, lang) && (
-                          <span className="text-[var(--ink-muted)]">
-                            {t.hero.releaseDate} {formatDate(ios?.date, lang)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <GlassButton
-                          asChild
-                          material="tinted"
-                          size="lg"
-                          icon={<Download />}
-                          iconPosition="start"
-                          className="bg-[var(--brand)] text-white"
-                        >
-                          <a href={iosPrimaryUrl} target="_blank" rel="noopener noreferrer">
-                            {t.hero.iosBtn}
-                          </a>
-                        </GlassButton>
-
-                        <GlassButtonGroup size="md">
-                          <GlassButtonGroupItem asChild>
-                            <a href={`sidestore://source?url=${encodeURIComponent(sourceUrl)}`}>
-                              SideStore
-                            </a>
-                          </GlassButtonGroupItem>
-                          <GlassButtonGroupItem asChild>
-                            <a href={`altstore://source?url=${encodeURIComponent(sourceUrl)}`}>
-                              AltStore
-                            </a>
-                          </GlassButtonGroupItem>
-                        </GlassButtonGroup>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 pt-1 text-xs text-[var(--ink-muted)]">
-                        <code className="truncate font-mono select-all">{sourceUrl}</code>
-                        <GlassButton
-                          size="sm"
-                          icon={<Copy className="size-3.5" />}
-                          iconPosition="start"
-                          onClick={() => copyText(sourceUrl)}
-                        >
-                          {t.hero.copySource}
-                        </GlassButton>
-                      </div>
+                  {androidSha && (
+                    <div className="mt-4 flex items-center gap-3 border-t border-[var(--line)] pt-3.5 text-[11.5px] text-[var(--ink-muted)]">
+                      <code className="min-w-0 flex-1 truncate font-mono select-all">
+                        SHA-256 {androidSha}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => copyText(androidSha)}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand)]"
+                      >
+                        <Copy className="size-3.5" />
+                        {t.hero.copySha}
+                      </button>
                     </div>
                   )}
-                </GlassCard>
-              </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 font-mono text-[12.5px] tabular-nums">
+                    <span className="font-sans text-[22px] font-bold tracking-tight">
+                      {ios ? `v${ios.version}` : iosLoading ? t.hero.loading : 'IPA'}
+                    </span>
+                    {formatBytes(ios?.size) && (
+                      <span className="text-[var(--ink-muted)]">{formatBytes(ios?.size)}</span>
+                    )}
+                    {formatDate(ios?.date, lang) && (
+                      <span className="text-[var(--ink-muted)]">
+                        {formatDate(ios?.date, lang)}
+                      </span>
+                    )}
+                  </div>
 
-              <div className="flex justify-center">
-                <GlassCard surface="clear" className="grid aspect-square w-64 place-items-center p-7 sm:w-72">
-                  <img
-                    src="./ios/icon.png"
-                    alt="CampusHub app icon"
-                    className="size-full rounded-[24%] object-cover shadow-2xl"
-                  />
-                </GlassCard>
-              </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <GlassButton
+                      key="ios-cta"
+                      asChild
+                      material="tinted"
+                      tempo="quick"
+                      size="lg"
+                      icon={<Download />}
+                      iconPosition="start"
+                      className="brand-cta min-w-[200px]"
+                    >
+                      <a
+                        href={iosPrimaryUrl}
+                        aria-label={t.hero.iosBtn}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t.hero.iosBtn}
+                      </a>
+                    </GlassButton>
+                    <GlassButton asChild size="lg">
+                      <a href={`sidestore://source?url=${encodeURIComponent(sourceUrl)}`}>
+                        SideStore
+                      </a>
+                    </GlassButton>
+                    <GlassButton asChild size="lg">
+                      <a href={`altstore://source?url=${encodeURIComponent(sourceUrl)}`}>
+                        AltStore
+                      </a>
+                    </GlassButton>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-3 border-t border-[var(--line)] pt-3.5 text-[11.5px] text-[var(--ink-muted)]">
+                    <code className="min-w-0 flex-1 truncate font-mono select-all">
+                      {sourceUrl}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copyText(sourceUrl)}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand)]"
+                    >
+                      <Copy className="size-3.5" />
+                      {t.hero.copySource}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-          </section>
+          </div>
 
-          {/* Install Guide */}
-          <section id="install" className="py-12">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 className="text-3xl font-bold tracking-tight">{t.install.title}</h2>
-              <GlassTabs<InstallMethod>
-                aria-label="Install method"
-                size="sm"
-                value={installMethod}
-                onValueChange={setInstallMethod}
-                options={[
-                  { value: 'android', label: t.install.tabs.android },
-                  { value: 'i4', label: t.install.tabs.i4 },
-                  { value: 'sidestore', label: t.install.tabs.sidestore },
-                  { value: 'altstore', label: t.install.tabs.altstore },
-                ]}
-              />
+          <HeroMorphStage lang={lang} dark={dark} version={versionBadge} />
+        </section>
+
+        {/* Asymmetric Editorial Bento Features (no generic 3-equal-cards row) */}
+        <section id="features" className="py-24">
+          <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
+            <div>
+              <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
+                01
+              </p>
+              <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
+                {t.features.title}
+              </h2>
             </div>
+          </div>
 
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="mt-10 grid gap-5 md:grid-cols-12">
+            {/* Row 1: 7 / 5 asymmetric split */}
+            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-7 sm:p-8">
+              <div>
+                <p className="font-mono text-[11px] text-[var(--brand)]">01 / SCHEDULE</p>
+                <h3 className="mt-3 text-2xl font-bold tracking-tight">
+                  {t.features.items[0].title}
+                </h3>
+                <p className="mt-2 max-w-[44ch] text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+                  {t.features.items[0].desc}
+                </p>
+              </div>
+              <div className="mt-8 grid grid-cols-5 gap-2">
+                {['08:00', '09:45', '13:30', '15:15', '18:30'].map((slot, i) => (
+                  <div
+                    key={slot}
+                    className={`rounded-xl px-2.5 py-3 text-center font-mono text-[11px] tabular-nums ${
+                      i === 1
+                        ? 'bg-[#9e1f2e] font-semibold text-white'
+                        : 'bg-[var(--canvas)]/80 text-[var(--ink-secondary)] ring-1 ring-[var(--line)]'
+                    }`}
+                  >
+                    {slot}
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+
+            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-5 sm:p-8" style={{ ['--delay' as string]: '80ms' }}>
+              <div>
+                <p className="font-mono text-[11px] text-[var(--brand)]">02 / GRADES</p>
+                <h3 className="mt-3 text-2xl font-bold tracking-tight">
+                  {t.features.items[1].title}
+                </h3>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+                  {t.features.items[1].desc}
+                </p>
+              </div>
+              <div className="mt-8 flex items-baseline justify-between border-t border-[var(--line)] pt-5 font-mono tabular-nums">
+                <span className="text-4xl font-bold tracking-tight">3.92</span>
+                <span className="text-xs text-[var(--ink-muted)]">GPA · 78%</span>
+              </div>
+            </GlassCard>
+
+            {/* Row 2: 5 / 7 asymmetric split */}
+            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-5 sm:p-8">
+              <div>
+                <p className="font-mono text-[11px] text-[var(--brand)]">03 / CAMPUS</p>
+                <h3 className="mt-3 text-2xl font-bold tracking-tight">
+                  {t.features.items[2].title}
+                </h3>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+                  {t.features.items[2].desc}
+                </p>
+              </div>
+              <div className="mt-8 space-y-4 border-t border-[var(--line)] pt-5 font-mono tabular-nums">
+                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]">
+                  <div className="h-full w-[72%] rounded-full bg-[var(--brand)]" />
+                </div>
+                <div className="flex items-end justify-between">
+                  <div>
+                    <span className="block text-[10.5px] text-[var(--ink-muted)]">
+                      {lang === 'zh' ? '校园卡' : 'BALANCE'}
+                    </span>
+                    <span className="text-2xl font-bold">128.50</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="block text-[10.5px] text-[var(--ink-muted)]">
+                      {lang === 'zh' ? '宿舍电费' : 'POWER'}
+                    </span>
+                    <span className="text-2xl font-bold text-[var(--brand)]">84.2°</span>
+                  </div>
+                </div>
+              </div>
+            </GlassCard>
+
+            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-7 sm:p-8" style={{ ['--delay' as string]: '80ms' }}>
+              <div>
+                <p className="font-mono text-[11px] text-[var(--brand)]">04 / DAILY TOOLS</p>
+                <h3 className="mt-3 text-2xl font-bold tracking-tight">
+                  {lang === 'zh' ? '日常提醒与校园服务' : 'Reminders & Campus Life'}
+                </h3>
+                <p className="mt-2 max-w-[46ch] text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+                  {t.features.items[3].desc} {t.features.items[5].desc}
+                </p>
+              </div>
+              <div className="mt-7 divide-y divide-[var(--line)] text-[13.5px]">
+                {t.features.items.slice(3).map((item, i) => (
+                  <div key={item.title} className="flex items-center justify-between py-2.5">
+                    <span className="font-semibold">{item.title}</span>
+                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                      0{i + 4}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+          </div>
+        </section>
+
+        {/* Editorial Installation Guide (no card soup) */}
+        <section id="install" className="py-24">
+          <div className="reveal flex flex-wrap items-end justify-between gap-6 border-b border-[var(--line)] pb-6">
+            <div>
+              <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
+                02
+              </p>
+              <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
+                {t.install.title}
+              </h2>
+            </div>
+            <GlassTabs<InstallMethod>
+              aria-label="Install method"
+              size="sm"
+              value={installMethod}
+              onValueChange={setInstallMethod}
+              options={[
+                { value: 'android', label: t.install.tabs.android },
+                { value: 'i4', label: t.install.tabs.i4 },
+                { value: 'sidestore', label: t.install.tabs.sidestore },
+                { value: 'altstore', label: t.install.tabs.altstore },
+              ]}
+            />
+          </div>
+
+          <div className="mt-4 grid gap-10 lg:grid-cols-[1.35fr_0.65fr]">
+            <ol className="divide-y divide-[var(--line)]">
               {t.install.steps[installMethod].map((step, idx) => (
-                <GlassCard key={step.title} className="p-5">
-                  <span className="font-mono text-xs font-semibold text-[var(--brand)]">
+                <li
+                  key={step.title}
+                  className="grid grid-cols-[48px_minmax(0,1fr)] gap-4 py-7"
+                >
+                  <span className="font-mono text-[13px] font-semibold text-[var(--brand)] tabular-nums">
                     0{idx + 1}
                   </span>
-                  <h3 className="mt-2 text-base font-semibold">{step.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-muted)]">
-                    {step.body}
-                  </p>
-                </GlassCard>
+                  <div>
+                    <h3 className="text-[17px] font-semibold tracking-tight">{step.title}</h3>
+                    <p className="mt-1.5 max-w-[54ch] text-[14.5px] leading-[1.7] text-[var(--ink-secondary)]">
+                      {step.body}
+                    </p>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ol>
 
-            <div className="mt-4 flex flex-wrap gap-3 text-sm">
-              <GlassButton asChild size="sm" icon={<ArrowUpRight className="size-3.5" />}>
-                <a href={installMethod === 'android' ? './docs/guide/android' : './docs/guide/ios'}>
-                  {t.install.guideLink}
-                </a>
-              </GlassButton>
-              {installMethod === 'i4' && (
-                <GlassButton asChild size="sm" icon={<ArrowUpRight className="size-3.5" />}>
-                  <a href={I4_TUTORIAL_URL} target="_blank" rel="noopener noreferrer">
-                    i4Tools Guide
-                  </a>
-                </GlassButton>
-              )}
-              {installMethod !== 'android' && (
-                <GlassButton asChild size="sm" icon={<ArrowUpRight className="size-3.5" />}>
-                  <a href={SIDELOADLY_URL} target="_blank" rel="noopener noreferrer">
-                    Sideloadly
-                  </a>
-                </GlassButton>
-              )}
+            <div className="lg:pt-7">
+              <GlassCard className="p-6 lg:sticky lg:top-24">
+                <p className="font-mono text-[11px] tracking-wider text-[var(--ink-muted)] uppercase">
+                  DOCS & TOOLS
+                </p>
+                <div className="mt-4 flex flex-col gap-2.5">
+                  <GlassButton
+                    asChild
+                    size="md"
+                    icon={<ArrowUpRight className="size-4" />}
+                    className="w-full justify-between"
+                  >
+                    <a
+                      href={installMethod === 'android' ? './docs/guide/android' : './docs/guide/ios'}
+                    >
+                      {t.install.guideLink}
+                    </a>
+                  </GlassButton>
+                  {installMethod === 'i4' && (
+                    <GlassButton
+                      asChild
+                      size="md"
+                      icon={<ArrowUpRight className="size-4" />}
+                      className="w-full justify-between"
+                    >
+                      <a href={I4_TUTORIAL_URL} target="_blank" rel="noopener noreferrer">
+                        {lang === 'zh' ? '爱思助手官方教程' : 'i4Tools Guide'}
+                      </a>
+                    </GlassButton>
+                  )}
+                  {installMethod !== 'android' && (
+                    <GlassButton
+                      asChild
+                      size="md"
+                      icon={<ArrowUpRight className="size-4" />}
+                      className="w-full justify-between"
+                    >
+                      <a href={SIDELOADLY_URL} target="_blank" rel="noopener noreferrer">
+                        Sideloadly
+                      </a>
+                    </GlassButton>
+                  )}
+                </div>
+              </GlassCard>
             </div>
-          </section>
+          </div>
+        </section>
 
-          {/* Features */}
-          <section id="features" className="py-12">
-            <h2 className="text-3xl font-bold tracking-tight">{t.features.title}</h2>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {t.features.items.map((item) => (
-                <GlassCard key={item.title} className="p-5">
-                  <FeatureIcon icon={item.icon} />
-                  <h3 className="mt-3 text-base font-semibold">{item.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-muted)]">
-                    {item.desc}
-                  </p>
-                </GlassCard>
+        {/* FAQ */}
+        <section id="faq" className="py-24">
+          <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
+            <div>
+              <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
+                03
+              </p>
+              <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
+                {t.faq.title}
+              </h2>
+            </div>
+            <GlassButton asChild size="sm" icon={<ArrowUpRight className="size-3.5" />}>
+              <a href="./docs/">{t.faq.more}</a>
+            </GlassButton>
+          </div>
+
+          <div className="mt-8">
+            <GlassAccordion variant="tiles" defaultValue={['app-store']}>
+              {t.faq.items.map((item) => (
+                <GlassAccordionItem key={item.id} value={item.id}>
+                  <GlassAccordionTrigger>{item.q}</GlassAccordionTrigger>
+                  <GlassAccordionContent>{item.a}</GlassAccordionContent>
+                </GlassAccordionItem>
               ))}
-            </div>
-          </section>
+            </GlassAccordion>
+          </div>
+        </section>
+      </main>
 
-          {/* FAQ */}
-          <section id="faq" className="py-12">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 className="text-3xl font-bold tracking-tight">{t.faq.title}</h2>
-              <GlassButton asChild size="sm" icon={<ArrowUpRight className="size-3.5" />}>
-                <a href="./docs/">{t.faq.more}</a>
-              </GlassButton>
-            </div>
-
-            <div className="mt-6">
-              <GlassAccordion variant="tiles" defaultValue={['app-store']}>
-                {t.faq.items.map((item) => (
-                  <GlassAccordionItem key={item.id} value={item.id}>
-                    <GlassAccordionTrigger>{item.q}</GlassAccordionTrigger>
-                    <GlassAccordionContent>{item.a}</GlassAccordionContent>
-                  </GlassAccordionItem>
-                ))}
-              </GlassAccordion>
-            </div>
-          </section>
-        </main>
-
-        {/* Footer */}
-        <footer className="mx-auto mt-8 max-w-5xl">
-          <GlassCard className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-xs text-[var(--ink-muted)]">
-            <span>{t.footer.disclaimer}</span>
-            <div className="flex flex-wrap items-center gap-4 font-medium">
-              <a href="./docs/" className="transition-colors hover:text-[var(--ink)]">
-                {t.footer.docs}
-              </a>
-              <a
-                href={REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-[var(--ink)]"
-              >
-                {t.footer.repo}
-              </a>
-              <a
-                href={WEB_REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-[var(--ink)]"
-              >
-                {t.footer.webRepo}
-              </a>
-              <a
-                href={LATEST_RELEASE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-[var(--ink)]"
-              >
-                {t.footer.releases}
-              </a>
-            </div>
-          </GlassCard>
-        </footer>
-      </div>
+      {/* Quiet Editorial Footer */}
+      <footer className="mx-auto max-w-6xl border-t border-[var(--line)] px-5 py-10 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 text-[13px] text-[var(--ink-muted)]">
+          <span className="font-semibold text-[var(--ink-secondary)]">CampusHub</span>
+          <div className="flex flex-wrap items-center gap-6 font-medium">
+            <a href="./docs/" className="transition-colors hover:text-[var(--ink)]">
+              {t.footer.docs}
+            </a>
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-[var(--ink)]"
+            >
+              {t.footer.repo}
+            </a>
+            <a
+              href={WEB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-[var(--ink)]"
+            >
+              {t.footer.webRepo}
+            </a>
+            <a
+              href={LATEST_RELEASE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-[var(--ink)]"
+            >
+              {t.footer.releases}
+            </a>
+          </div>
+        </div>
+      </footer>
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">

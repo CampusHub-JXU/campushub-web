@@ -1,0 +1,20 @@
+name: campushub_web_demo
+description: Interactive CampusHub Flutter Web preview powered by prism_ui.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: 1.11.1
+  prism_ui:
+    git:
+      url: https://github.com/CampusHub-JXU/prism_ui.git
+      ref: 2dda2960065cfea729c8b59c8f2f672da5639aec
+
+flutter:
+  uses-material-design: true

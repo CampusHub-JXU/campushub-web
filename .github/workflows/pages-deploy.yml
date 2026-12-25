@@ -27,6 +27,19 @@ jobs:
         with:
           node-version: "22"
 
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.0"
+          cache: true
+
+      - name: Build interactive Flutter Web demo (prism_ui)
+        working-directory: flutter_demo
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /campushub-web/demo/
+          rm -rf ../public/demo
+          cp -R build/web ../public/demo
+
       - name: Build React Liquid Glass portal
         run: |
           npm install --no-audit --no-fund
