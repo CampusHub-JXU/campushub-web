@@ -1,0 +1,77 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build React Liquid Glass portal
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Build VitePress FAQ docs
+        working-directory: docs
+        run: |
+          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          npm run docs:build
+
+      - name: Stage GitHub Pages site
+        shell: bash
+        run: |
+          rm -rf _pages_site
+          mkdir -p _pages_site/docs _pages_site/ios
+          cp -R dist/. _pages_site/
+          cp -R docs/.vitepress/dist/. _pages_site/docs/
+
+          BASE_URL="https://campushub-jxu.github.io/ZJXU-CampusHub"
+          if curl -fsSL "${BASE_URL}/ios/source.json" -o _pages_site/ios/source.json; then
+            echo "Synced live source.json"
+          fi
+          if curl -fsSL "${BASE_URL}/ios/CampusHub-latest.ipa" -o _pages_site/ios/CampusHub-latest.ipa; then
+            echo "Synced live CampusHub-latest.ipa"
+          fi
+
+          cat <<'EOF' > _pages_site/ios/index.html
+          <!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url=../?platform=ios">
+            <title>CampusHub iOS</title>
+            <script>location.replace("../?platform=ios" + location.hash);</script>
+          </head>
+          <body>
+            <p>正在跳转到 <a href="../?platform=ios">CampusHub iOS 下载入口</a>…</p>
+          </body>
+          </html>
+          EOF
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _pages_site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,7 @@
+node_modules
+dist
+_pages_site
+docs/node_modules
+docs/.vitepress/dist
+docs/.vitepress/cache
+.DS_Store
