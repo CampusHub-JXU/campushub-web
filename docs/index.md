@@ -21,7 +21,7 @@ features:
     details: Sideloadly、SideStore、7 天续签和 WidgetKit 小组件。
     link: /guide/ios
   - title: 网络与登录
-    details: 校园 Wi-Fi、代理规则、移动网络超时和独立教务登录。
+    details: 校园 Wi-Fi、移动网络超时和独立教务登录。
     link: /faq/network
 ---
 

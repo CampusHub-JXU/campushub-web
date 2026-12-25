@@ -247,8 +247,8 @@ export const COPY: Record<
         },
         {
           id: 'network',
-          q: '校园网或代理导致请求超时怎么办？',
-          a: '先确认校园网已完成认证，并尝试用浏览器打开学校服务。暂时关闭代理或 VPN 后重试，Android 端校园域名已默认绑定物理网络直连。',
+          q: '校园网或移动网络请求超时怎么办？',
+          a: '先确认校园网已完成认证，并尝试用浏览器打开学校服务；如果移动网络超时，请切换到校园 Wi-Fi 后重试。',
         },
       ],
     },
@@ -427,8 +427,8 @@ export const COPY: Record<
         },
         {
           id: 'network',
-          q: 'Requests time out on campus Wi-Fi or VPN?',
-          a: 'Verify campus network auth in a browser and try disabling VPN/proxy. Android automatically routes campus domains over the physical interface.',
+          q: 'Requests time out on campus Wi-Fi or mobile data?',
+          a: 'Verify campus network auth in a browser. If mobile data times out, switch to campus Wi-Fi and try again.',
         },
       ],
     },

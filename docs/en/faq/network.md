@@ -11,18 +11,11 @@ CampusHub uses services under `*.zjxu.edu.cn`, including:
 
 ## Why does a campus service time out?
 
-On iOS or mobile data, the IPv4-only `newca.zjxu.edu.cn` and `mobilehall.zjxu.edu.cn` may time out.
-
-On Android, campus traffic is bound to the physical non-VPN network.
+On some mobile data networks, the IPv4-only `newca.zjxu.edu.cn` and `mobilehall.zjxu.edu.cn` may time out.
 
 ## What should I do?
 
-1. Disable VPN, proxy, or traffic-capture tools.
-2. If using a proxy rule set, add:
-
-   ```text
-   DOMAIN-SUFFIX,zjxu.edu.cn,DIRECT
-   ```
-
-3. Connect to campus Wi-Fi.
+1. Connect to campus Wi-Fi or switch to another network.
+2. Confirm `newca.zjxu.edu.cn` opens in your browser.
+3. Retry logging in inside CampusHub.
 4. When `jwzx.zjxu.edu.cn` is reachable, use the standalone student ID login.
