@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Moon,
@@ -9,17 +10,10 @@ import {
 } from 'lucide-react'
 import {
   GlassButton,
-  GlassCard,
   GlassStyles,
   GlassSurfaceProvider,
   GlassTabs,
 } from '@/components/liquid-glass'
-import {
-  GlassAccordion,
-  GlassAccordionContent,
-  GlassAccordionItem,
-  GlassAccordionTrigger,
-} from '@/components/liquid-glass/glass-accordion'
 import { HeroMorphStage } from '@/components/HeroMorphStage'
 import {
   COPY,
@@ -82,30 +76,6 @@ function detectPlatform(): Platform {
   return /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'ios' : 'android'
 }
 
-function useRevealObserver() {
-  useEffect(() => {
-    const nodes = Array.from(document.querySelectorAll('.reveal'))
-    if (!nodes.length) return
-    if (typeof IntersectionObserver === 'undefined') {
-      nodes.forEach((n) => n.classList.add('is-visible'))
-      return
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible')
-            io.unobserve(entry.target)
-          }
-        }
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -36px 0px' },
-    )
-    nodes.forEach((n) => io.observe(n))
-    return () => io.disconnect()
-  }, [])
-}
-
 export default function App() {
   const [lang, setLang] = useState<Lang>('zh')
   const [dark, setDark] = useState<boolean>(() => {
@@ -122,8 +92,8 @@ export default function App() {
   const [ios, setIos] = useState<IosRelease | null>(null)
   const [iosLoading, setIosLoading] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
+  const [openFaq, setOpenFaq] = useState<string>('app-store')
 
-  useRevealObserver()
   const t = COPY[lang]
 
   const sourceUrl = useMemo(() => {
@@ -253,15 +223,15 @@ export default function App() {
       <div className="stage-grain" aria-hidden="true" />
 
       {/* Minimal floating Liquid Glass nav bar */}
-      <header className="sticky top-4 z-30 mx-auto max-w-6xl px-4 sm:px-6">
-        <GlassCard className="flex items-center justify-between gap-4 rounded-full px-4 py-2 sm:px-5">
-          <a href="#download" className="flex items-center gap-2.5 font-semibold tracking-tight">
+      <header className="sticky top-3 z-30 mx-auto max-w-6xl px-3 sm:top-4 sm:px-6">
+        <div className="surface-card flex items-center justify-between gap-2 rounded-full px-3 py-2 sm:gap-4 sm:px-5">
+          <a href="#download" className="flex items-center gap-2 font-semibold tracking-tight sm:gap-2.5">
             <img
               src="./ios/icon.png"
               alt="CampusHub"
               className="size-7 rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/15"
             />
-            <span className="text-[14.5px] font-bold">CampusHub</span>
+            <span className="text-[14px] font-bold sm:text-[14.5px]">CampusHub</span>
           </a>
 
           <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-[var(--ink-secondary)] md:flex">
@@ -306,17 +276,17 @@ export default function App() {
               {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
             </GlassButton>
           </div>
-        </GlassCard>
+        </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-5 sm:px-8">
         {/* Asymmetric Split Hero */}
         <section
           id="download"
-          className="grid min-h-[calc(100dvh-96px)] items-center gap-14 py-14 lg:grid-cols-[1.12fr_0.88fr] lg:gap-10 lg:py-16"
+          className="grid grid-cols-1 items-center gap-10 py-10 sm:py-12 lg:min-h-[calc(100dvh-96px)] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-10 lg:py-16"
         >
-          <div>
-            <h1 className="text-[clamp(3.2rem,7vw,5.4rem)] font-bold leading-[0.98] tracking-[-0.045em]">
+          <div className="min-w-0">
+            <h1 className="text-[clamp(2.5rem,10.5vw,5.4rem)] font-bold leading-[1.02] tracking-[-0.04em] sm:text-[clamp(3.2rem,7vw,5.4rem)] sm:leading-[0.98] sm:tracking-[-0.045em]">
               <span className="block text-[var(--brand)]">{t.hero.university}</span>
               <span className="block">{t.hero.title}</span>
             </h1>
@@ -368,7 +338,7 @@ export default function App() {
                       size="lg"
                       icon={<Download />}
                       iconPosition="start"
-                      className="brand-cta min-w-[220px]"
+                      className="brand-cta w-full min-w-0 justify-center sm:w-auto sm:min-w-[220px]"
                     >
                       <a
                         href={androidPrimaryUrl}
@@ -440,7 +410,7 @@ export default function App() {
                       size="lg"
                       icon={<Download />}
                       iconPosition="start"
-                      className="brand-cta min-w-[200px]"
+                      className="brand-cta w-full min-w-0 justify-center sm:w-auto sm:min-w-[200px]"
                     >
                       <a
                         href={iosPrimaryUrl}
@@ -485,8 +455,8 @@ export default function App() {
         </section>
 
         {/* Asymmetric Editorial Bento Features (no generic 3-equal-cards row) */}
-        <section id="features" className="contain-section py-24">
-          <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
+        <section id="features" className="py-24">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
             <div>
               <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
                 01
@@ -499,7 +469,7 @@ export default function App() {
 
           <div className="mt-10 grid gap-5 md:grid-cols-12">
             {/* Row 1: 7 / 5 asymmetric split */}
-            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-7 sm:p-8">
+            <div className="surface-card rounded-[24px] flex flex-col justify-between p-7 md:col-span-7 sm:p-8">
               <div>
                 <p className="font-mono text-[11px] text-[var(--brand)]">01 / SCHEDULE</p>
                 <h3 className="mt-3 text-2xl font-bold tracking-tight">
@@ -513,7 +483,7 @@ export default function App() {
                 {['08:00', '09:45', '13:30', '15:15', '18:30'].map((slot, i) => (
                   <div
                     key={slot}
-                    className={`rounded-xl px-2.5 py-3 text-center font-mono text-[11px] tabular-nums ${
+                    className={`rounded-xl px-1 py-2.5 text-center font-mono text-[11px] tabular-nums sm:px-2.5 sm:py-3 ${
                       i === 1
                         ? 'bg-[var(--brand)] font-semibold text-white'
                         : 'bg-[var(--canvas)]/80 text-[var(--ink-secondary)] ring-1 ring-[var(--line)]'
@@ -523,9 +493,9 @@ export default function App() {
                   </div>
                 ))}
               </div>
-            </GlassCard>
+            </div>
 
-            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-5 sm:p-8" style={{ ['--delay' as string]: '80ms' }}>
+            <div className="surface-card rounded-[24px] flex flex-col justify-between p-7 md:col-span-5 sm:p-8">
               <div>
                 <p className="font-mono text-[11px] text-[var(--brand)]">02 / GRADES</p>
                 <h3 className="mt-3 text-2xl font-bold tracking-tight">
@@ -539,10 +509,10 @@ export default function App() {
                 <span className="text-4xl font-bold tracking-tight">3.92</span>
                 <span className="text-xs text-[var(--ink-muted)]">GPA · 78%</span>
               </div>
-            </GlassCard>
+            </div>
 
             {/* Row 2: 5 / 7 asymmetric split */}
-            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-5 sm:p-8">
+            <div className="surface-card rounded-[24px] flex flex-col justify-between p-7 md:col-span-5 sm:p-8">
               <div>
                 <p className="font-mono text-[11px] text-[var(--brand)]">03 / CAMPUS</p>
                 <h3 className="mt-3 text-2xl font-bold tracking-tight">
@@ -571,9 +541,9 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            </GlassCard>
+            </div>
 
-            <GlassCard className="reveal flex flex-col justify-between p-7 md:col-span-7 sm:p-8" style={{ ['--delay' as string]: '80ms' }}>
+            <div className="surface-card rounded-[24px] flex flex-col justify-between p-7 md:col-span-7 sm:p-8">
               <div>
                 <p className="font-mono text-[11px] text-[var(--brand)]">04 / DAILY TOOLS</p>
                 <h3 className="mt-3 text-2xl font-bold tracking-tight">
@@ -593,13 +563,13 @@ export default function App() {
                   </div>
                 ))}
               </div>
-            </GlassCard>
+            </div>
           </div>
         </section>
 
         {/* Editorial Installation Guide (no card soup) */}
-        <section id="install" className="contain-section py-24">
-          <div className="reveal flex flex-wrap items-end justify-between gap-6 border-b border-[var(--line)] pb-6">
+        <section id="install" className="py-24">
+          <div className="flex flex-wrap items-end justify-between gap-6 border-b border-[var(--line)] pb-6">
             <div>
               <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
                 02
@@ -608,18 +578,20 @@ export default function App() {
                 {t.install.title}
               </h2>
             </div>
-            <GlassTabs<InstallMethod>
-              aria-label="Install method"
-              size="sm"
-              value={installMethod}
-              onValueChange={setInstallMethod}
-              options={[
-                { value: 'android', label: t.install.tabs.android },
-                { value: 'i4', label: t.install.tabs.i4 },
-                { value: 'sidestore', label: t.install.tabs.sidestore },
-                { value: 'altstore', label: t.install.tabs.altstore },
-              ]}
-            />
+            <div className="max-w-full overflow-x-auto">
+              <GlassTabs<InstallMethod>
+                aria-label="Install method"
+                size="sm"
+                value={installMethod}
+                onValueChange={setInstallMethod}
+                options={[
+                  { value: 'android', label: t.install.tabs.android },
+                  { value: 'i4', label: t.install.tabs.i4 },
+                  { value: 'sidestore', label: t.install.tabs.sidestore },
+                  { value: 'altstore', label: t.install.tabs.altstore },
+                ]}
+              />
+            </div>
           </div>
 
           <div className="mt-4 grid gap-10 lg:grid-cols-[1.35fr_0.65fr]">
@@ -643,7 +615,7 @@ export default function App() {
             </ol>
 
             <div className="lg:pt-7">
-              <GlassCard className="p-6 lg:sticky lg:top-24">
+              <div className="surface-card rounded-[24px] p-6 lg:sticky lg:top-24">
                 <p className="font-mono text-[11px] tracking-wider text-[var(--ink-muted)] uppercase">
                   DOCS & TOOLS
                 </p>
@@ -685,14 +657,14 @@ export default function App() {
                     </GlassButton>
                   )}
                 </div>
-              </GlassCard>
+              </div>
             </div>
           </div>
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="contain-section py-24">
-          <div className="reveal flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
+        <section id="faq" className="py-24">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
             <div>
               <p className="font-mono text-[11.5px] font-medium tracking-[0.12em] text-[var(--brand)] uppercase">
                 03
@@ -706,15 +678,30 @@ export default function App() {
             </GlassButton>
           </div>
 
-          <div className="mt-8">
-            <GlassAccordion variant="tiles" defaultValue={['app-store']}>
-              {t.faq.items.map((item) => (
-                <GlassAccordionItem key={item.id} value={item.id}>
-                  <GlassAccordionTrigger>{item.q}</GlassAccordionTrigger>
-                  <GlassAccordionContent>{item.a}</GlassAccordionContent>
-                </GlassAccordionItem>
-              ))}
-            </GlassAccordion>
+          <div className="mt-8 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            {t.faq.items.map((item) => {
+              const open = openFaq === item.id
+              return (
+                <div key={item.id} className="py-5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(open ? '' : item.id)}
+                    aria-expanded={open}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 text-left text-[15.5px] font-semibold text-[var(--ink)]"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`size-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {open && (
+                    <p className="mt-3 max-w-[68ch] text-[14.5px] leading-[1.75] text-[var(--ink-secondary)]">
+                      {item.a}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </section>
       </main>
@@ -757,10 +744,10 @@ export default function App() {
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
-          <GlassCard className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
+          <div className="surface-card rounded-[24px] flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium">
             <Check className="size-4 text-[var(--brand)]" />
             <span>{toast}</span>
-          </GlassCard>
+          </div>
         </div>
       )}
     </GlassSurfaceProvider>

@@ -60,9 +60,14 @@ export function HeroMorphStage({
   version: string
 }) {
   const [opened, setOpened] = useState(false)
-  const [mountDemo, setMountDemo] = useState(false)
   const [mountShader, setMountShader] = useState(true)
   const [inView, setInView] = useState(true)
+  const [allowLiquidMetal, setAllowLiquidMetal] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 1024px)').matches &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   const [rotated, setRotated] = useState(false)
   const [tilt, setTilt] = useState({ rx: REST_RX, ry: REST_RY })
   const [dragging, setDragging] = useState(false)
@@ -81,12 +86,19 @@ export function HeroMorphStage({
 
   const m = UI_COPY[lang]
 
-  // Keep the Flutter Web iframe mounted only once opened (or after opening)
+  // LiquidMetal runs a continuous WebGL loop on small screens' GPUs; only animate it on desktop.
   useEffect(() => {
-    if (opened && !mountDemo) {
-      setMountDemo(true)
+    const mqWide = window.matchMedia('(min-width: 1024px)')
+    const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setAllowLiquidMetal(mqWide.matches && !mqMotion.matches)
+    sync()
+    mqWide.addEventListener('change', sync)
+    mqMotion.addEventListener('change', sync)
+    return () => {
+      mqWide.removeEventListener('change', sync)
+      mqMotion.removeEventListener('change', sync)
     }
-  }, [opened, mountDemo])
+  }, [])
 
   // Unmount LiquidMetal after opening so it never competes with Flutter Web's WebGL context
   useEffect(() => {
@@ -191,7 +203,7 @@ export function HeroMorphStage({
       {/* Soft ambient light pool behind the 3D slab (radial gradient — zero blur pass) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_25%,var(--orb-1),transparent_62%),radial-gradient(circle_at_70%_80%,var(--orb-3),transparent_60%)]"
+        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 size-[min(380px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_25%,var(--orb-1),transparent_62%),radial-gradient(circle_at_70%_80%,var(--orb-3),transparent_60%)]"
       />
 
       {/* Single continuous morphing 3D container: Mac mini liquid-metal slab → 19.5:9 iPhone */}
@@ -232,7 +244,7 @@ export function HeroMorphStage({
               ? 'none'
               : `transform 680ms ${morphEase}, width 680ms ${morphEase}, height 680ms ${morphEase}, border-radius 680ms ${morphEase}`,
           }}
-          className="relative touch-none select-none will-change-transform"
+          className="relative touch-pan-y select-none will-change-transform"
         >
           {/* Extruded chunky Mac mini liquid-metal SIDE slices */}
           {Array.from({ length: DEPTH_SLICES }).map((_, i) => {
@@ -281,7 +293,7 @@ export function HeroMorphStage({
             }}
             className="pointer-events-none absolute -inset-[3px] overflow-hidden"
           >
-            {mountShader && (
+            {mountShader && allowLiquidMetal && (
               <Suspense fallback={null}>
                 <LazyLiquidMetal
                   colorBack={dark ? '#18161a' : '#c8cdd6'}
@@ -294,6 +306,7 @@ export function HeroMorphStage({
                   shiftBlue={-0.28}
                   angle={35}
                   speed={opened || !inView ? 0 : 0.5}
+                  minPixelRatio={1}
                   shape="none"
                   fit="cover"
                   style={{ width: '100%', height: '100%' }}
@@ -365,7 +378,8 @@ export function HeroMorphStage({
                 }}
                 className="absolute inset-0"
               >
-                {mountDemo && (
+                {/* Mount Flutter Web only while preview is open; closing frees its main-thread engine. */}
+                {opened && (
                   <iframe
                     title="CampusHub Flutter Web Preview"
                     src={`./demo/index.html?theme=${dark ? 'dark' : 'light'}`}

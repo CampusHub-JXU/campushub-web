@@ -4162,6 +4162,9 @@ let engine: GlassEngine | null | undefined
 /** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
 export function getGlassEngine(): GlassEngine | null {
   if (typeof window === 'undefined') return null
+  // Phones / coarse pointers use the components' built-in CSS glass fallback. Per-scroll-frame
+  // WebGL backdrop capture and readback on touch devices costs far more than it shows.
+  if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) return null
   if (engine === undefined) engine = createEngine()
   return engine
 }
