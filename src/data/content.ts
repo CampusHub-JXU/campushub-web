@@ -60,6 +60,7 @@ export const COPY: Record<
       title: string
       tabs: Record<InstallMethod, string>
       guideLink: string
+      iosNote: string
       steps: Record<InstallMethod, InstallStep[]>
     }
     features: {
@@ -123,6 +124,7 @@ export const COPY: Record<
         altstore: 'AltStore',
       },
       guideLink: '完整图文指南',
+      iosNote: 'iOS 端目前 0 人维护，随缘适配，能不能用不保证。',
       steps: {
         android: [
           {
@@ -303,6 +305,7 @@ export const COPY: Record<
         altstore: 'AltStore',
       },
       guideLink: 'Full guide',
+      iosNote: 'iOS currently has 0 maintainers — best-effort builds, usability is not guaranteed.',
       steps: {
         android: [
           {
