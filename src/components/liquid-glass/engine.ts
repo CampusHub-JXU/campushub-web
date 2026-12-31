@@ -2151,25 +2151,27 @@ function createEngine(): GlassEngine | null {
     gl.compileShader(s)
     return s
   }
+  type ParallelShaderCompile = { COMPLETION_STATUS_KHR: number }
+  const parallelShaderCompile = gl.getExtension('KHR_parallel_shader_compile') as ParallelShaderCompile | null
   /** A program of the glass, and what is kept of it: where its uniforms are and what they hold. */
   type Drawing = { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null>; held: Map<string, [number, number, number, number]>; frostPassAt: WebGLUniformLocation | null; frostPassHeld: number }
   const vs = compile(gl.VERTEX_SHADER, VERTEX)
   const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT)
   const program = gl.createProgram()
   if (!vs || !fs || !program) return null
+  const attr = 0
   gl.attachShader(program, vs)
   gl.attachShader(program, fs)
+  gl.bindAttribLocation(program, attr, 'a')
   gl.linkProgram(program)
   // A shader's own status is asked for only when linking fails: every such question waits for
-  // the GPU, and a program that linked has answered it.
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  // the GPU, and a program that linked has answered it. Without parallel compile we must ask now.
+  if (!parallelShaderCompile && !gl.getProgramParameter(program, gl.LINK_STATUS)) {
     for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] shader failed to compile', gl.getShaderInfoLog(s))
     return null
   }
-  gl.useProgram(program)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-  const attr = gl.getAttribLocation(program, 'a')
   gl.enableVertexAttribArray(attr)
   gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0)
 
@@ -2397,7 +2399,7 @@ function createEngine(): GlassEngine | null {
     gl.useProgram(mixing)
     gl.uniform1i(gl.getUniformLocation(mixing, 'uWas'), 4)
     gl.uniform1i(gl.getUniformLocation(mixing, 'uNext'), 5)
-    gl.useProgram(drawing.program)
+    gl.useProgram(drawing?.program ?? null)
     return (mixer = { program: mixing, at: gl.getUniformLocation(mixing, 'uMix'), fbo, sure: false })
   }
   /** A fade that has run its time: the new picture is the one the glass reads. */
@@ -2435,7 +2437,7 @@ function createEngine(): GlassEngine | null {
     gl.uniform4f(m.at, a.dx, a.dy, share, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.useProgram(drawing.program)
+    gl.useProgram(drawing?.program ?? null)
     gl.viewport(0, 0, devW, devH)
     gl.generateMipmap(gl.TEXTURE_2D)
   }
@@ -2511,18 +2513,78 @@ function createEngine(): GlassEngine | null {
     gl.uniform1i(gl.getUniformLocation(of, 'uFrostPic'), 3)
     return { program: of, at: new Map(), held: new Map(), frostPassAt: gl.getUniformLocation(of, 'uFrostPass'), frostPassHeld: 0 }
   }
-  /** The kit's own glass, and the one in use now (it, or the one below). */
-  const plain = drawingOf(program)
-  let drawing = plain
+  /**
+   * The kit's own glass, and the one in use now (it, or the one below). With parallel shader
+   * compile, `plain` finishes linking in the GPU process while hosts keep their CSS glass look;
+   * polling COMPLETION_STATUS_KHR never blocks the main thread like a direct LINK_STATUS read.
+   */
+  let plain: Drawing | undefined
+  let drawing: Drawing | undefined
+  let plainFailed = false
+  const pollPlain = (polls: number) => {
+    if (dead || plain || plainFailed || gl.isContextLost()) return
+    const ext = parallelShaderCompile
+    if (!ext) return
+    if (!(gl.getProgramParameter(program, ext.COMPLETION_STATUS_KHR) as boolean)) {
+      if (polls < 500) window.setTimeout(() => pollPlain(polls + 1), 80)
+      else plainFailed = true
+      return
+    }
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] shader failed to compile', gl.getShaderInfoLog(s))
+      plainFailed = true
+      return
+    }
+    plain = drawingOf(program)
+    drawing = plain
+    for (const v of views) v.dirty = true
+    wake()
+  }
+  if (parallelShaderCompile) window.setTimeout(() => pollPlain(0), 0)
+  else {
+    plain = drawingOf(program)
+    drawing = plain
+  }
   /**
    * The program with the frosted face and the tab bar's lens in it (FACE in FRAGMENT): a page with
-   * neither never compiles it. `prepare` starts on it ahead of its first frame, off the main thread
-   * where the browser can; asked for its state before then, it would hold that thread up.
+   * neither never compiles it. Linking runs in the GPU process; never query LINK_STATUS while it is
+   * still linking, because that query blocks the renderer's main thread on the shader compiler
+   * (tens of seconds on desktop ANGLE/SwiftShader). Until linking completes, views draw with `plain`
+   * (CSS glass stays visible until the first engine frame) and poll COMPLETION_STATUS_KHR off the
+   * frame loop, then repaint once the full program is ready.
    */
-  let faced: { started: WebGLProgram; ready?: Drawing } | null | undefined
+  type FacedState = { started: WebGLProgram; ready?: Drawing; polls: number }
+  let faced: FacedState | null | undefined
+  const FACE_POLL_INTERVAL_MS = 120
+  const FACE_POLL_MAX_POLLS = 500 // ~60 s ceiling; `plain` keeps serving meanwhile
+  const pollFaced = (state: FacedState) => {
+    if (dead || faced !== state || state.ready || gl.isContextLost()) return
+    if (!parallelShaderCompile) return
+    const complete = gl.getProgramParameter(state.started, parallelShaderCompile.COMPLETION_STATUS_KHR) as boolean
+    if (complete) {
+      // COMPLETION_STATUS_KHR already confirmed linking finished: this LINK_STATUS read does not wait.
+      if (gl.getProgramParameter(state.started, gl.LINK_STATUS)) {
+        state.ready = drawingOf(state.started)
+        gl.useProgram(drawing?.program ?? null)
+        // Redraw once so views that fell back to `plain` while linking pick up FACE.
+        for (const v of views) v.dirty = true
+        wake()
+      } else {
+        console.warn('[liquid-glass] the frosted surface failed to link', gl.getAttachedShaders(state.started)?.map((s) => gl.getShaderInfoLog(s)).join(' '))
+        gl.deleteProgram(state.started)
+        faced = null
+      }
+      return
+    }
+    state.polls += 1
+    if (state.polls <= FACE_POLL_MAX_POLLS) window.setTimeout(() => pollFaced(state), FACE_POLL_INTERVAL_MS)
+  }
   const prepare = () => {
     if (faced !== undefined) return
     faced = null
+    // Without KHR_parallel_shader_compile, any link-status query can block the main thread on the
+    // driver; keep the base glass program instead of gambling with a multi-second freeze.
+    if (!parallelShaderCompile) return
     const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n'))
     const started = gl.createProgram()
     if (!shader || !started) return
@@ -2530,20 +2592,19 @@ function createEngine(): GlassEngine | null {
     gl.attachShader(started, shader)
     gl.bindAttribLocation(started, attr, 'a')
     gl.linkProgram(started)
-    faced = { started }
+    const state: FacedState = { started, polls: 0 }
+    faced = state
+    window.setTimeout(() => pollFaced(state), FACE_POLL_INTERVAL_MS)
   }
   const facedOf = () => {
     prepare()
-    if (!faced) return plain
-    if (faced.ready) return faced.ready
-    if (gl.getProgramParameter(faced.started, gl.LINK_STATUS)) return (faced.ready = drawing = drawingOf(faced.started))
-    console.warn('[liquid-glass] the frosted surface failed to compile', gl.getAttachedShaders(faced.started)?.map((s) => gl.getShaderInfoLog(s)).join(' '))
-    faced = null
-    return plain
+    return faced?.ready ?? plain
   }
   const u = (name: string) => {
-    const { at } = drawing
-    if (!at.has(name)) at.set(name, gl.getUniformLocation(drawing.program, name))
+    const d = drawing
+    if (!d) return null
+    const { at } = d
+    if (!at.has(name)) at.set(name, gl.getUniformLocation(d.program, name))
     return at.get(name) ?? null
   }
   // Every uniform of a frame goes through `set`, which keeps the values: a view whose frame
@@ -2559,6 +2620,7 @@ function createEngine(): GlassEngine | null {
     sent.push(a, b ?? 0, c ?? 0, d ?? 0)
   }
   const send = () => {
+    if (!drawing) return
     const { held } = drawing
     for (let i = 0; i < names.length; i++) {
       const at = i * 4
@@ -3135,6 +3197,7 @@ function createEngine(): GlassEngine | null {
    * `lightOnly`: only the light moved; the page's picture is kept too while the pointer is not near (POINTER_NEAR).
    */
   const draw = (v: GlassView, refresh: boolean, repaint: boolean, read?: GlassLens | null, kept = false, lightOnly = false) => {
+    if (!plain || !drawing) return
     const m = read !== undefined ? read : v.lens(refresh)
     let on = shown.get(v)
     if (!on) shown.set(v, (on = { sent: [], box: '' }))
@@ -3544,7 +3607,7 @@ function createEngine(): GlassEngine | null {
     }
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, seen?.pic.tex || blank.back)
-    const wanted = face || r?.tab || m.frame ? facedOf() : plain
+    const wanted = (face || r?.tab || m.frame ? facedOf() : plain) ?? plain
     if (drawing !== wanted) {
       drawing = wanted
       gl.useProgram(wanted.program)
