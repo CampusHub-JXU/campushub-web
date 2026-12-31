@@ -594,6 +594,10 @@ export default function App() {
             </div>
           </div>
 
+          {installMethod !== 'android' && (
+            <p className="mt-6 text-[13px] leading-relaxed text-[var(--ink-muted)]">{t.install.iosNote}</p>
+          )}
+
           <div className="mt-4 grid gap-10 lg:grid-cols-[1.35fr_0.65fr]">
             <ol className="divide-y divide-[var(--line)]">
               {t.install.steps[installMethod].map((step, idx) => (
