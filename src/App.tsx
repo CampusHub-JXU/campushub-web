@@ -225,13 +225,13 @@ export default function App() {
     setInstallMethod(next === 'ios' ? 'i4' : 'android')
   }
 
-  const androidPrimaryUrl =
+  const androidMirrorUrl =
     android?.hasMirror && android.tag && android.asset
       ? `${R2_BASE_URL}${android.tag}/${android.asset.name}`
-      : android?.asset?.browser_download_url ?? LATEST_RELEASE_URL
-  const androidFallbackUrl = android?.asset?.browser_download_url ?? LATEST_RELEASE_URL
+      : null
+  const androidPrimaryUrl = android?.asset?.browser_download_url ?? LATEST_RELEASE_URL
   const androidSha = android?.asset?.digest?.replace(/^sha256:/i, '')
-  const iosPrimaryUrl = ios?.downloadURL ?? iosFallbackUrl
+  const iosPrimaryUrl = ios?.fallbackDownloadURL || ios?.downloadURL || iosFallbackUrl
 
   const versionBadge =
     platform === 'android'
@@ -379,10 +379,10 @@ export default function App() {
                         {t.hero.androidBtn}
                       </a>
                     </GlassButton>
-                    {android?.hasMirror && androidPrimaryUrl !== androidFallbackUrl && (
+                    {androidMirrorUrl && (
                       <GlassButton asChild size="lg">
-                        <a href={androidFallbackUrl} target="_blank" rel="noopener noreferrer">
-                          GitHub
+                        <a href={androidMirrorUrl} target="_blank" rel="noopener noreferrer">
+                          {t.hero.androidMirrorBtn}
                         </a>
                       </GlassButton>
                     )}
