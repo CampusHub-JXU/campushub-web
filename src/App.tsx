@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Copy,
   Download,
+  Github,
   Moon,
   Sun,
 } from 'lucide-react'
@@ -257,6 +258,15 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <GlassButton
+              asChild
+              size="sm"
+              className="w-8 px-0"
+            >
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+                <Github className="size-4" />
+              </a>
+            </GlassButton>
             <GlassTabs<Lang>
               aria-label="Language"
               size="sm"
@@ -578,7 +588,7 @@ export default function App() {
                 {t.install.title}
               </h2>
             </div>
-            <div className="max-w-full overflow-x-auto">
+            <div className="no-scrollbar w-max max-w-full overflow-x-auto overflow-y-hidden">
               <GlassTabs<InstallMethod>
                 aria-label="Install method"
                 size="sm"
@@ -722,8 +732,10 @@ export default function App() {
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="transition-colors hover:text-[var(--ink)]"
+              aria-label={t.footer.repo}
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--ink)]"
             >
+              <Github className="size-4" />
               {t.footer.repo}
             </a>
             <a
